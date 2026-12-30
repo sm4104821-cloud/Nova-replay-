@@ -1,0 +1,9 @@
+[package]
+name = "nova-replay"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Early replay and cinematic camera prototype for Horizon."
+
+[dependencies]
+horizon-mod-api = { path = ".horizon/sdk/api/crates/horizon-mod-api" }
