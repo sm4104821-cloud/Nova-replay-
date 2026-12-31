@@ -148,6 +148,72 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
 }
 
 
+
+/// Standalone free-camera pose math. Input sampling and applying this pose
+/// through Horizon's camera hook are intentionally kept in the integration layer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FreeCamera {
+    pub position: [f64; 3],
+    pub yaw: f32,
+    pub pitch: f32,
+    speed: f64,
+}
+
+impl FreeCamera {
+    pub fn new(position: [f64; 3], yaw: f32, pitch: f32) -> Option<Self> {
+        if !position.iter().all(|v| v.is_finite()) || !yaw.is_finite() || !pitch.is_finite() {
+            return None;
+        }
+        Some(Self { position, yaw, pitch: pitch.clamp(-89.9, 89.9), speed: 1.0 })
+    }
+
+    pub fn set_speed(&mut self, speed: f64) -> bool {
+        if !speed.is_finite() || !(0.05..=20.0).contains(&speed) {
+            return false;
+        }
+        self.speed = speed;
+        true
+    }
+
+    pub fn speed(&self) -> f64 {
+        self.speed
+    }
+
+    pub fn look(&mut self, yaw_delta: f32, pitch_delta: f32) -> bool {
+        if !yaw_delta.is_finite() || !pitch_delta.is_finite() {
+            return false;
+        }
+        self.yaw = (self.yaw + yaw_delta).rem_euclid(360.0);
+        self.pitch = (self.pitch + pitch_delta).clamp(-89.9, 89.9);
+        true
+    }
+
+    /// Moves along local forward/right/up axes using normalized input.
+    pub fn move_local(&mut self, forward: f64, right: f64, up: f64, elapsed_seconds: f64) -> bool {
+        if ![forward, right, up, elapsed_seconds].iter().all(|v| v.is_finite())
+            || elapsed_seconds < 0.0
+        {
+            return false;
+        }
+        let magnitude = (forward * forward + right * right + up * up).sqrt();
+        if magnitude == 0.0 {
+            return true;
+        }
+        let scale = self.speed * elapsed_seconds / magnitude.max(1.0);
+        let yaw = f64::from(self.yaw).to_radians();
+        let dx = -yaw.sin() * forward + yaw.cos() * right;
+        let dz = yaw.cos() * forward + yaw.sin() * right;
+        self.position[0] += dx * scale;
+        self.position[1] += up * scale;
+        self.position[2] += dz * scale;
+        true
+    }
+
+    pub fn sample(self, tick: u64) -> CameraSample {
+        CameraSample { tick, position: self.position, yaw: self.yaw, pitch: self.pitch }
+    }
+}
+
 /// Playback state for a recording. This is the deterministic control layer;
 /// a Horizon render/tick hook still needs to drive it in-game.
 #[derive(Clone, Copy, Debug, PartialEq)]
