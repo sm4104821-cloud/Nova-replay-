@@ -147,6 +147,89 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 
+
+/// Playback state for a recording. This is the deterministic control layer;
+/// a Horizon render/tick hook still needs to drive it in-game.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Playback {
+    cursor: f64,
+    speed: f64,
+    playing: bool,
+}
+
+impl Default for Playback {
+    fn default() -> Self {
+        Self { cursor: 0.0, speed: 1.0, playing: false }
+    }
+}
+
+impl Playback {
+    pub fn play(&mut self) {
+        self.playing = true;
+    }
+
+    pub fn pause(&mut self) {
+        self.playing = false;
+    }
+
+    pub fn is_playing(&self) -> bool {
+        self.playing
+    }
+
+    pub fn cursor(&self) -> f64 {
+        self.cursor
+    }
+
+    /// Playback speed is restricted to a safe, predictable range.
+    pub fn set_speed(&mut self, speed: f64) -> bool {
+        if !speed.is_finite() || !(0.1..=4.0).contains(&speed) {
+            return false;
+        }
+        self.speed = speed;
+        true
+    }
+
+    pub fn speed(&self) -> f64 {
+        self.speed
+    }
+
+    pub fn seek(&mut self, tick: f64, recording: &Recording) -> bool {
+        if !tick.is_finite() || recording.is_empty() {
+            return false;
+        }
+        let first = recording.samples()[0].tick as f64;
+        let last = recording.samples()[recording.len() - 1].tick as f64;
+        self.cursor = tick.clamp(first, last);
+        true
+    }
+
+    /// Advances by elapsed game ticks and stops at the final sample.
+    pub fn advance(&mut self, elapsed_ticks: f64, recording: &Recording) -> Option<CameraSample> {
+        if recording.is_empty() {
+            self.pause();
+            return None;
+        }
+        if self.playing {
+            if !elapsed_ticks.is_finite() || elapsed_ticks < 0.0 {
+                return recording.sample_at(self.cursor);
+            }
+            self.cursor += elapsed_ticks * self.speed;
+            let last = recording.samples()[recording.len() - 1].tick as f64;
+            if self.cursor >= last {
+                self.cursor = last;
+                self.pause();
+            }
+        }
+        recording.sample_at(self.cursor)
+    }
+}
+
+/// Smoothstep easing for cinematic path progress (0..=1).
+pub fn smoothstep(progress: f64) -> f64 {
+    let t = progress.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
