@@ -103,7 +103,7 @@ impl Hooks for NovaReplay {
         // Advance playback by game ticks, not render frames, so speed is FPS-independent.
         if let (Ok(recording), Ok(mut playback)) = (RECORDING.lock(), PLAYBACK.lock()) {
             if let (Some(recording), Some(playback)) = (recording.as_ref(), playback.as_mut()) {
-                if let Some(sample) = playback.advance(1.0, recording) {
+                if let Some(sample) = playback.advance_cinematic(1.0, recording) {
                     if let Ok(mut pose) = PLAYBACK_POSE.lock() { *pose = Some(sample); }
                 } else if let Ok(mut pose) = PLAYBACK_POSE.lock() {
                     *pose = None;
