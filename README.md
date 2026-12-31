@@ -40,6 +40,8 @@ No playable release is claimed until the build succeeds and in-game behavior is 
 
 The client registers three configurable Horizon key mappings: V toggles the
 rendered free camera, R toggles in-memory recording, and P starts replay
-playback. While free camera is active, the current vanilla movement mappings
-drive forward/back/left/right and vertical movement. These are an early
-control integration and still require a successful SDK build and in-game test.
+playback. The free camera initializes from the latest live camera pose rather
+than world origin. Movement uses elapsed game-clock milliseconds, and replay
+advances once per game tick rather than once per render frame, avoiding FPS-
+dependent playback speed. WASD and jump/sneak drive movement. SDK CI and
+in-game testing are still required before calling this a playable release.
