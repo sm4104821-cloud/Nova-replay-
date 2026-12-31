@@ -9,7 +9,7 @@ use std::sync::Mutex;
 pub mod replay;
 
 use mod_api::{self, CameraPoseEvent, ClientHost, Hooks};
-use replay::{CameraSample, FreeCamera, Recording};
+use replay::{CameraSample, FreeCamera, Playback, Recording};
 
 #[derive(Default)]
 struct NovaReplay;
@@ -18,6 +18,7 @@ static CAMERA_FRAME: AtomicU32 = AtomicU32::new(0);
 static RECORDING_ACTIVE: AtomicBool = AtomicBool::new(false);
 static RECORDING: Mutex<Option<Recording>> = Mutex::new(None);
 static FREE_CAMERA: Mutex<Option<FreeCamera>> = Mutex::new(None);
+static PLAYBACK: Mutex<Option<Playback>> = Mutex::new(None);
 
 /// Starts a fresh in-memory capture. Returns false if the recording lock is busy.
 pub fn start_recording() -> bool {
@@ -69,6 +70,35 @@ pub fn clear_free_camera() {
 
 #[mod_api::horizon_mod]
 impl Hooks for NovaReplay {
+    fn register(&self, registrar: &mut dyn mod_api::Registrar, _: &mod_api::RegistrationContext) {
+        registrar.register_key_mapping(mod_api::KeyRegistration::new("toggle_camera", "key.keyboard.v").label("Toggle Free Camera"));
+        registrar.register_key_mapping(mod_api::KeyRegistration::new("toggle_record", "key.keyboard.r").label("Toggle Recording"));
+        registrar.register_key_mapping(mod_api::KeyRegistration::new("play_replay", "key.keyboard.p").label("Play Replay"));
+    }
+
+    fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut mod_api::ClientTickPostEvent) {
+        if host.consume_click("nova_replay", "toggle_record") {
+            if RECORDING_ACTIVE.load(Ordering::Relaxed) { let _ = stop_recording(); } else { let _ = start_recording(); }
+        }
+        if host.consume_click("nova_replay", "toggle_camera") {
+            if let Ok(mut camera) = FREE_CAMERA.lock() {
+                if camera.is_some() { *camera = None; }
+                else { *camera = Some(FreeCamera::new([0.0; 3], 0.0, 0.0).unwrap()); }
+            }
+        }
+        if host.consume_click("nova_replay", "play_replay") {
+            if let Ok(recording) = RECORDING.lock() {
+                if let Some(recording) = recording.as_ref() {
+                    if !recording.is_empty() {
+                        let mut playback = Playback::default();
+                        let _ = playback.seek(recording.samples()[0].tick as f64, recording);
+                        playback.play();
+                        if let Ok(mut active) = PLAYBACK.lock() { *active = Some(playback); }
+                    }
+                }
+            }
+        }
+    }
     /// Capture the actual rendered camera pose and, when enabled, override it
     /// with an independent free-camera pose.
     fn camera_pose(&self, _host: &dyn ClientHost, event: &mut CameraPoseEvent<'_>) {
@@ -87,11 +117,28 @@ impl Hooks for NovaReplay {
             }
         }
 
-        if let Ok(active) = FREE_CAMERA.lock() {
-            if let Some(camera) = active.as_ref() {
+        if let Ok(mut active) = FREE_CAMERA.lock() {
+            if let Some(camera) = active.as_mut() {
+                let held = |name: &str| host.mapping(name).ok().flatten().is_some_and(|mapping| mapping.down);
+                let forward = f64::from(held("key.forward")) - f64::from(held("key.back"));
+                let right = f64::from(held("key.right")) - f64::from(held("key.left"));
+                let up = f64::from(held("key.jump")) - f64::from(held("key.sneak"));
+                let _ = camera.move_local(forward, right, up, 0.05);
                 event.position = camera.position;
                 event.yaw = camera.yaw;
                 event.pitch = camera.pitch;
+            }
+        }
+
+        if let (Ok(recording), Ok(mut playback)) = (RECORDING.lock(), PLAYBACK.lock()) {
+            if let (Some(recording), Some(playback)) = (recording.as_ref(), playback.as_mut()) {
+                if let Some(sample) = playback.advance(1.0, recording) {
+                    event.position = sample.position;
+                    event.yaw = sample.yaw;
+                    event.pitch = sample.pitch;
+                } else {
+                    *playback = None;
+                }
             }
         }
     }
