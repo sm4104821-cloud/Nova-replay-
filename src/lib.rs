@@ -120,9 +120,9 @@ impl Hooks for NovaReplay {
         if let Ok(mut active) = FREE_CAMERA.lock() {
             if let Some(camera) = active.as_mut() {
                 let held = |name: &str| host.mapping(name).ok().flatten().is_some_and(|mapping| mapping.down);
-                let forward = f64::from(held("key.forward")) - f64::from(held("key.back"));
-                let right = f64::from(held("key.right")) - f64::from(held("key.left"));
-                let up = f64::from(held("key.jump")) - f64::from(held("key.sneak"));
+                let forward = (if held("key.forward") { 1.0 } else { 0.0 }) - (if held("key.back") { 1.0 } else { 0.0 });
+                let right = (if held("key.right") { 1.0 } else { 0.0 }) - (if held("key.left") { 1.0 } else { 0.0 });
+                let up = (if held("key.jump") { 1.0 } else { 0.0 }) - (if held("key.sneak") { 1.0 } else { 0.0 });
                 let _ = camera.move_local(forward, right, up, 0.05);
                 event.position = camera.position;
                 event.yaw = camera.yaw;
@@ -137,7 +137,7 @@ impl Hooks for NovaReplay {
                     event.yaw = sample.yaw;
                     event.pitch = sample.pitch;
                 } else {
-                    *playback = None;
+                    playback.pause();
                 }
             }
         }
