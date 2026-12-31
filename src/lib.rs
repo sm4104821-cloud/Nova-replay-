@@ -6,6 +6,8 @@
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
+pub mod replay;
+
 use mod_api::{self, CameraPoseEvent, ClientHost, Hooks};
 
 #[derive(Default)]
