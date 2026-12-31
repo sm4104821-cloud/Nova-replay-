@@ -61,6 +61,7 @@ impl Hooks for NovaReplay {
         registrar.register_key_mapping(mod_api::KeyRegistration::new("play_replay", "key.keyboard.p").label("Play Replay"));
         registrar.register_key_mapping(mod_api::KeyRegistration::new("save_replay", "key.keyboard.k").label("Save Replay"));
         registrar.register_key_mapping(mod_api::KeyRegistration::new("load_replay", "key.keyboard.l").label("Load Replay"));
+        registrar.register_key_mapping(mod_api::KeyRegistration::new("pause_replay", "key.keyboard.o").label("Pause or Resume Replay"));
     }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut mod_api::ClientTickPostEvent) {
@@ -113,6 +114,14 @@ impl Hooks for NovaReplay {
                         playback.play();
                         if let Ok(mut active) = PLAYBACK.lock() { *active = Some(playback); }
                     }
+                }
+            }
+        }
+
+        if host.consume_click(MOD_ID, "pause_replay") {
+            if let Ok(mut playback) = PLAYBACK.lock() {
+                if let Some(active) = playback.as_mut() {
+                    if active.is_playing() { active.pause(); } else { active.play(); }
                 }
             }
         }
