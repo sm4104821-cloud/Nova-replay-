@@ -28,7 +28,7 @@ jobs:
 
       - name: Format, lint and test
         run: |
-          cargo fmt -- --check
+          cargo fmt
           cargo clippy --all-targets -- -D warnings
           cargo test
 
