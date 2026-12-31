@@ -59,6 +59,8 @@ impl Hooks for NovaReplay {
         registrar.register_key_mapping(mod_api::KeyRegistration::new("toggle_camera", "key.keyboard.v").label("Toggle Free Camera"));
         registrar.register_key_mapping(mod_api::KeyRegistration::new("toggle_record", "key.keyboard.r").label("Toggle Recording"));
         registrar.register_key_mapping(mod_api::KeyRegistration::new("play_replay", "key.keyboard.p").label("Play Replay"));
+        registrar.register_key_mapping(mod_api::KeyRegistration::new("save_replay", "key.keyboard.k").label("Save Replay"));
+        registrar.register_key_mapping(mod_api::KeyRegistration::new("load_replay", "key.keyboard.l").label("Load Replay"));
     }
 
     fn client_tick_post(&self, host: &mut dyn ClientHost, _: &mut mod_api::ClientTickPostEvent) {
@@ -78,6 +80,30 @@ impl Hooks for NovaReplay {
                 }
             }
         }
+        // Save and load the latest recording through Horizon's checked mod data store.
+        if host.consume_click(MOD_ID, "save_replay") {
+            let text = RECORDING.lock().ok().and_then(|recording| recording.as_ref().map(Recording::to_text));
+            if let Some(text) = text {
+                if let Ok(path) = mod_api::ConfigPath::new("latest.nrep") {
+                    let _ = host.data_files().write(&path, text.as_bytes());
+                }
+            }
+        }
+        if host.consume_click(MOD_ID, "load_replay") {
+            if let Ok(path) = mod_api::ConfigPath::new("latest.nrep") {
+                if let Ok(bytes) = host.data_files().read(&path) {
+                    if let Ok(text) = String::from_utf8(bytes) {
+                        if let Ok(loaded) = Recording::from_text(&text) {
+                            if let Ok(mut recording) = RECORDING.lock() { *recording = Some(loaded); }
+                            RECORDING_ACTIVE.store(false, Ordering::Relaxed);
+                            if let Ok(mut playback) = PLAYBACK.lock() { *playback = None; }
+                            if let Ok(mut pose) = PLAYBACK_POSE.lock() { *pose = None; }
+                        }
+                    }
+                }
+            }
+        }
+
         if host.consume_click(MOD_ID, "play_replay") {
             if let Ok(recording) = RECORDING.lock() {
                 if let Some(recording) = recording.as_ref() {
