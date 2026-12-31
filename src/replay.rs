@@ -60,6 +60,51 @@ impl Recording {
         &self.samples
     }
 
+    /// Serializes this recording to the versioned plain-text .nrep format.
+    pub fn to_text(&self) -> String {
+        let mut out = format!("NOVA_REPLAY {}\\n", FORMAT_VERSION);
+        for s in &self.samples {
+            out.push_str(&format!(
+                "{} {:.6} {:.6} {:.6} {:.4} {:.4}\\n",
+                s.tick, s.position[0], s.position[1], s.position[2], s.yaw, s.pitch
+            ));
+        }
+        out
+    }
+
+    /// Loads a recording, rejecting unknown versions, malformed rows and
+    /// recordings that exceed the configured sample limit.
+    pub fn from_text(text: &str) -> Result<Self, &'static str> {
+        let mut lines = text.lines();
+        let header = lines.next().ok_or("missing header")?;
+        if header != format!("NOVA_REPLAY {}", FORMAT_VERSION) {
+            return Err("unsupported recording format");
+        }
+        let mut recording = Self::new();
+        for line in lines {
+            if line.trim().is_empty() {
+                continue;
+            }
+            if recording.len() == MAX_SAMPLES {
+                return Err("recording exceeds sample limit");
+            }
+            let values: Vec<&str> = line.split_whitespace().collect();
+            if values.len() != 6 {
+                return Err("invalid sample row");
+            }
+            let tick = values[0].parse::<u64>().map_err(|_| "invalid tick")?;
+            let x = values[1].parse::<f64>().map_err(|_| "invalid x")?;
+            let y = values[2].parse::<f64>().map_err(|_| "invalid y")?;
+            let z = values[3].parse::<f64>().map_err(|_| "invalid z")?;
+            let yaw = values[4].parse::<f32>().map_err(|_| "invalid yaw")?;
+            let pitch = values[5].parse::<f32>().map_err(|_| "invalid pitch")?;
+            if !recording.push(CameraSample { tick, position: [x, y, z], yaw, pitch }) {
+                return Err("non-finite camera sample");
+            }
+        }
+        Ok(recording)
+    }
+
     /// Interpolates a camera pose at a fractional tick.
     pub fn sample_at(&self, tick: f64) -> Option<CameraSample> {
         if self.samples.is_empty() || !tick.is_finite() {
