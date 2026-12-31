@@ -1,23 +1,29 @@
-//! Nova Replay — early Horizon client-mod scaffold.
+//! Nova Replay — first cinematic-camera experiment for Horizon.
 //!
-//! This first milestone only registers the camera hook. It deliberately does
-//! not claim to record or replay gameplay yet. Recording requires verified
-//! entity/tick data hooks and a bounded storage format; playback needs a safe
-//! camera-control design and must be tested against the pinned Horizon build.
+//! This is a visual proof of the camera-pose hook, not a finished replay
+//! system. It applies a small, smooth yaw offset to the rendered camera.
+//! Player movement and server-side player rotation are left untouched.
 
-use mod_api::{self, ClientHost, CameraPoseEvent, Hooks};
+use std::sync::atomic::{AtomicU32, Ordering};
+
+use mod_api::{self, CameraPoseEvent, ClientHost, Hooks};
 
 #[derive(Default)]
 struct NovaReplay;
 
+// Count rendered camera frames without locking or allocating in the render hook.
+static CAMERA_FRAME: AtomicU32 = AtomicU32::new(0);
+
 #[mod_api::horizon_mod]
 impl Hooks for NovaReplay {
-    /// Camera callback used by the future cinematic camera controller.
+    /// First camera prototype: slowly orbit the rendered view.
     ///
-    /// The initial prototype leaves vanilla's camera unchanged. Keeping this
-    /// hook in place gives the project a verified integration point to build on.
-    fn camera_pose(&self, _host: &dyn ClientHost, _event: &mut CameraPoseEvent<'_>) {
-        // TODO: Add user-controlled camera path playback after input and
-        // camera placement APIs are confirmed for the pinned SDK.
+    /// Horizon's camera-pose event exposes yaw and pitch in degrees. The
+    /// offset is deliberately limited to the visual camera pose; it does not
+    /// call set_local_rotation and therefore does not steer the player.
+    fn camera_pose(&self, _host: &dyn ClientHost, event: &mut CameraPoseEvent<'_>) {
+        let frame = CAMERA_FRAME.fetch_add(1, Ordering::Relaxed) % 2400;
+        let yaw_offset = frame as f32 * 0.15;
+        event.yaw += yaw_offset;
     }
 }
