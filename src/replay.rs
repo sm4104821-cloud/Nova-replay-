@@ -304,4 +304,36 @@ mod tests {
             "NOVA_REPLAY 1\n2 0 0 0 0 0\n1 0 0 0 0 0\n"
         ).is_err());
     }
+
+    #[test]
+    fn playback_pause_seek_speed_and_end_stop() {
+        let mut r = Recording::new();
+        r.push(pose(10, 0.0, 0.0));
+        r.push(pose(20, 10.0, 90.0));
+        let mut p = Playback::default();
+        assert!(p.seek(12.0, &r));
+        assert!(p.set_speed(2.0));
+        p.play();
+        let sample = p.advance(2.0, &r).unwrap();
+        assert!((sample.position[0] - 4.0).abs() < 0.001);
+        assert!(p.is_playing());
+        p.advance(20.0, &r);
+        assert!(!p.is_playing());
+        assert_eq!(p.cursor(), 20.0);
+    }
+
+    #[test]
+    fn playback_rejects_invalid_speed_and_empty_seek() {
+        let mut p = Playback::default();
+        assert!(!p.set_speed(f64::NAN));
+        assert!(!p.set_speed(10.0));
+        assert!(!p.seek(2.0, &Recording::new()));
+    }
+
+    #[test]
+    fn smoothstep_is_bounded_and_eased() {
+        assert_eq!(smoothstep(-1.0), 0.0);
+        assert_eq!(smoothstep(2.0), 1.0);
+        assert!((smoothstep(0.5) - 0.5).abs() < 0.0001);
+    }
 }
