@@ -1,47 +1,43 @@
 # Nova Replay
 
-A replay and cinematic-camera mod project for Horizon (Minecraft Java Edition rewritten in Rust).
+Nova Replay is a client-side camera recording and replay prototype for Horizon (Minecraft Java Edition rewritten in Rust).
 
-## Current status
+## Implemented in the current prototype
 
-This repository now contains:
-- A client camera-pose hook experiment.
-- Standalone free-camera pose math (movement, look, speed limits and pitch clamp), ready for Horizon hook integration.
-- A bounded replay sample buffer (up to 6,000 camera samples).
-- Position and rotation interpolation for fractional-tick playback.
-- Deterministic playback controls (play, pause, seek, speed and stop-at-end) plus smoothstep easing, with unit tests.
-- A versioned text recording format with real line breaks, finite-value checks, sample ordering checks and a bounded file size.
-- Unit tests for the replay data core.
-- GitHub Actions CI to format, lint, test, build and check the native `.hmod` package against the pinned SDK.
+- Camera-pose capture through Horizon's client camera hook.
+- Recording toggle (R), with a bounded buffer of up to 6,000 samples.
+- Replay playback (P), pause/resume (O), and smoothstep camera interpolation.
+- Free-camera toggle (V) with keyboard movement using the current camera pose as its starting point.
+- Save (K) and load (L) the current recording as `latest.nrep` in the mod's data folder.
+- Versioned recording format with validation for malformed, non-finite, and unordered samples.
+- Unit tests for recording, interpolation, playback controls, and free-camera math.
 
-The recording buffer and file format are data-layer components. They are not yet connected to live gameplay or an in-game replay interface.
+## Controls
+
+| Key | Action |
+|---|---|
+| V | Toggle free camera |
+| R | Start/stop recording |
+| P | Play the current recording |
+| O | Pause/resume replay |
+| K | Save as `latest.nrep` |
+| L | Load `latest.nrep` |
+
+Free-camera movement uses the game's forward/back/left/right and jump/sneak mappings. The current prototype does not yet implement mouse-look input, a replay timeline/editor, multiple recording slots, or video export.
 
 ## Compatibility
 
 Horizon does not load Fabric/NeoForge Java `.jar` mods directly. Horizon code mods use Rust and the Horizon Mod SDK, packaged as `.hmod`. This project is pinned to the Horizon build and SDK recorded in `horizon-mod.toml`.
 
-## Planned features
+## Validation status
 
-- User-controlled free camera and movement speed.
-- Record camera/player samples from supported client hooks.
-- Save and load recordings through the versioned local format (prototype hotkeys implemented).
-- In-game playback controls: play, pause, seek, speed and reset.
-- Cinematic camera path editing and easing.
-- Optional video export, if the Horizon API provides a supported route.
+GitHub Actions is configured to install the pinned SDK, run formatting, Clippy and unit tests, build the native `.hmod` package, and check the resulting package. The latest workflow run is still in progress at the SDK-tool installation step. A successful CI build and an in-game test are still required before this can be called a verified playable release.
 
-## Build and validation
+## Not yet implemented
 
-The GitHub Actions workflow runs the pinned SDK check, Rust formatting, Clippy, unit tests, and native package build/check. A green workflow will be evidence of a successful CI build; it does not replace testing the mod inside the user's Horizon Launcher instance.
-
-No playable release is claimed until the build succeeds and in-game behavior is tested.
-
-
-## Keyboard prototype
-
-The client registers configurable Horizon key mappings: V toggles the
-rendered free camera, R toggles recording, P starts replay playback, K saves
-the current recording as `latest.nrep`, and L loads that file from the mod's
-data folder. The free camera initializes from the latest live camera pose rather
-than world origin. Movement uses elapsed game-clock milliseconds, and replay
-advances once per game tick rather than once per render frame, avoiding FPS-
-dependent playback speed. WASD and jump/sneak drive movement. Save/load currently use one fixed filename and provide no on-screen error/status UI. SDK CI and in-game testing are still required before calling this a playable release.
+- Mouse-look for free camera.
+- On-screen recording/playback status and error messages.
+- Replay timeline, scrubbing UI, and camera-path editing.
+- Multiple named recordings and file selection.
+- Video export.
+- Verified in-game compatibility testing.
