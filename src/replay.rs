@@ -33,8 +33,11 @@ impl Recording {
         Self { samples: Vec::with_capacity(MAX_SAMPLES) }
     }
 
+    /// Adds a finite sample with a strictly increasing tick.
     pub fn push(&mut self, sample: CameraSample) -> bool {
-        if !sample.is_valid() {
+        if !sample.is_valid()
+            || self.samples.last().is_some_and(|last| sample.tick <= last.tick)
+        {
             return false;
         }
         if self.samples.len() == MAX_SAMPLES {
@@ -62,10 +65,10 @@ impl Recording {
 
     /// Serializes this recording to the versioned plain-text .nrep format.
     pub fn to_text(&self) -> String {
-        let mut out = format!("NOVA_REPLAY {}\\n", FORMAT_VERSION);
+        let mut out = format!("NOVA_REPLAY {}\n", FORMAT_VERSION);
         for s in &self.samples {
             out.push_str(&format!(
-                "{} {:.6} {:.6} {:.6} {:.4} {:.4}\\n",
+                "{} {:.6} {:.6} {:.6} {:.4} {:.4}\n",
                 s.tick, s.position[0], s.position[1], s.position[2], s.yaw, s.pitch
             ));
         }
@@ -99,7 +102,7 @@ impl Recording {
             let yaw = values[4].parse::<f32>().map_err(|_| "invalid yaw")?;
             let pitch = values[5].parse::<f32>().map_err(|_| "invalid pitch")?;
             if !recording.push(CameraSample { tick, position: [x, y, z], yaw, pitch }) {
-                return Err("non-finite camera sample");
+                return Err("invalid or unordered camera sample");
             }
         }
         Ok(recording)
@@ -122,9 +125,6 @@ impl Recording {
         let a = self.samples[upper - 1];
         let b = self.samples[upper];
         let span = (b.tick - a.tick) as f64;
-        if span <= 0.0 {
-            return Some(b);
-        }
         let t = ((tick - a.tick as f64) / span) as f32;
         let mut yaw_delta = (b.yaw - a.yaw) % 360.0;
         if yaw_delta > 180.0 { yaw_delta -= 360.0; }
@@ -173,6 +173,15 @@ mod tests {
     }
 
     #[test]
+    fn rejects_duplicate_or_out_of_order_ticks() {
+        let mut r = Recording::new();
+        assert!(r.push(pose(5, 1.0, 0.0)));
+        assert!(!r.push(pose(5, 2.0, 0.0)));
+        assert!(!r.push(pose(4, 3.0, 0.0)));
+        assert_eq!(r.len(), 1);
+    }
+
+    #[test]
     fn clamps_playback_to_recording_ends() {
         let mut r = Recording::new();
         r.push(pose(4, 2.0, 30.0));
@@ -189,5 +198,27 @@ mod tests {
         }
         assert_eq!(r.len(), MAX_SAMPLES);
         assert_eq!(r.samples()[0].tick, 1);
+    }
+
+    #[test]
+    fn text_round_trip_uses_real_line_breaks() {
+        let mut r = Recording::new();
+        r.push(pose(1, 2.5, 30.0));
+        r.push(pose(2, 3.5, 45.0));
+        let encoded = r.to_text();
+        assert!(encoded.contains('\n'));
+        assert!(!encoded.contains("\\n"));
+        let decoded = Recording::from_text(&encoded).unwrap();
+        assert_eq!(decoded.len(), 2);
+        assert_eq!(decoded.samples()[0].tick, 1);
+        assert!((decoded.samples()[0].position[0] - 2.5).abs() < 0.000001);
+    }
+
+    #[test]
+    fn rejects_bad_header_and_unordered_file() {
+        assert!(Recording::from_text("OTHER 1\n").is_err());
+        assert!(Recording::from_text(
+            "NOVA_REPLAY 1\n2 0 0 0 0 0\n1 0 0 0 0 0\n"
+        ).is_err());
     }
 }
