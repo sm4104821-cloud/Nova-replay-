@@ -5,7 +5,7 @@ description = "Early replay and cinematic camera prototype for Horizon."
 authors = ["Nova Replay"]
 api = "0.2"
 side = "client"
-capabilities = []
+capabilities = ["registries"]
 
 [native]
 game = "26.4.1"
