@@ -7,9 +7,10 @@
 - [ ] Build and validate the first `.hmod` against the pinned SDK.
 
 ## Milestone 1 — camera prototype
+- [x] Add a first visual camera-pose experiment (slow yaw orbit).
 - [ ] Confirm input/key-binding APIs in the pinned SDK.
-- [ ] Add a toggle for cinematic camera mode.
-- [ ] Add a basic camera path with smooth interpolation.
+- [ ] Add a user-controlled cinematic camera toggle.
+- [ ] Add camera path recording and smooth interpolation.
 - [ ] Test first-person and third-person camera behavior.
 
 ## Milestone 2 — recording
@@ -25,6 +26,8 @@
 
 ## Current limitations
 
-This repository is a starter scaffold, not a playable Replay Mod replacement.
-The first commit does not yet record gameplay, export video, or provide a free
-camera UI. Those features depend on API support and successful builds/tests.
+The current source is an early camera experiment, not a playable Replay Mod
+replacement. It applies a slowly changing yaw offset in the render camera hook.
+It has not yet been built or tested in Horizon Launcher. It does not yet
+record gameplay, provide a free-camera toggle, play back recordings, or export
+video. Those features depend on further API verification and successful tests.
