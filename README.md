@@ -34,3 +34,12 @@ Horizon does not load Fabric/NeoForge Java `.jar` mods directly. Horizon code mo
 The GitHub Actions workflow runs the pinned SDK check, Rust formatting, Clippy, unit tests, and native package build/check. A green workflow will be evidence of a successful CI build; it does not replace testing the mod inside the user's Horizon Launcher instance.
 
 No playable release is claimed until the build succeeds and in-game behavior is tested.
+
+
+## Keyboard prototype
+
+The client registers three configurable Horizon key mappings: V toggles the
+rendered free camera, R toggles in-memory recording, and P starts replay
+playback. While free camera is active, the current vanilla movement mappings
+drive forward/back/left/right and vertical movement. These are an early
+control integration and still require a successful SDK build and in-game test.
