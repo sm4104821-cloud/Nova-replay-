@@ -115,7 +115,7 @@ impl Hooks for NovaReplay {
     fn camera_pose(&self, host: &dyn ClientHost, event: &mut CameraPoseEvent<'_>) {
         let current = CameraSample {
             tick: TICK.load(Ordering::Relaxed),
-            position: event.position,
+            position: *event.position,
             yaw: event.yaw,
             pitch: event.pitch,
         };
@@ -131,7 +131,7 @@ impl Hooks for NovaReplay {
                 let right = (if held("key.right") { 1.0 } else { 0.0 }) - (if held("key.left") { 1.0 } else { 0.0 });
                 let up = (if held("key.jump") { 1.0 } else { 0.0 }) - (if held("key.sneak") { 1.0 } else { 0.0 });
                 let _ = camera.move_local(forward, right, up, elapsed);
-                event.position = camera.position;
+                *event.position = camera.position;
                 event.yaw = camera.yaw;
                 event.pitch = camera.pitch;
             }
@@ -139,7 +139,7 @@ impl Hooks for NovaReplay {
 
         if let Ok(pose) = PLAYBACK_POSE.lock() {
             if let Some(sample) = *pose {
-                event.position = sample.position;
+                *event.position = sample.position;
                 event.yaw = sample.yaw;
                 event.pitch = sample.pitch;
             }
