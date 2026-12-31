@@ -24,7 +24,7 @@ Horizon does not load Fabric/NeoForge Java `.jar` mods directly. Horizon code mo
 
 - User-controlled free camera and movement speed.
 - Record camera/player samples from supported client hooks.
-- Save and load recordings through the versioned local format.
+- Save and load recordings through the versioned local format (prototype hotkeys implemented).
 - In-game playback controls: play, pause, seek, speed and reset.
 - Cinematic camera path editing and easing.
 - Optional video export, if the Horizon API provides a supported route.
@@ -38,10 +38,10 @@ No playable release is claimed until the build succeeds and in-game behavior is 
 
 ## Keyboard prototype
 
-The client registers three configurable Horizon key mappings: V toggles the
-rendered free camera, R toggles in-memory recording, and P starts replay
-playback. The free camera initializes from the latest live camera pose rather
+The client registers configurable Horizon key mappings: V toggles the
+rendered free camera, R toggles recording, P starts replay playback, K saves
+the current recording as `latest.nrep`, and L loads that file from the mod's
+data folder. The free camera initializes from the latest live camera pose rather
 than world origin. Movement uses elapsed game-clock milliseconds, and replay
 advances once per game tick rather than once per render frame, avoiding FPS-
-dependent playback speed. WASD and jump/sneak drive movement. SDK CI and
-in-game testing are still required before calling this a playable release.
+dependent playback speed. WASD and jump/sneak drive movement. Save/load currently use one fixed filename and provide no on-screen error/status UI. SDK CI and in-game testing are still required before calling this a playable release.
