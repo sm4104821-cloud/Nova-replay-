@@ -133,9 +133,9 @@ impl Recording {
         Some(CameraSample {
             tick: tick.floor().max(0.0) as u64,
             position: [
-                lerp(a.position[0], b.position[0], t),
-                lerp(a.position[1], b.position[1], t),
-                lerp(a.position[2], b.position[2], t),
+                lerp_f64(a.position[0], b.position[0], f64::from(t)),
+                lerp_f64(a.position[1], b.position[1], f64::from(t)),
+                lerp_f64(a.position[2], b.position[2], f64::from(t)),
             ],
             yaw: a.yaw + yaw_delta * t,
             pitch: lerp(a.pitch, b.pitch, t),
@@ -144,6 +144,10 @@ impl Recording {
 }
 
 fn lerp(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
+fn lerp_f64(a: f64, b: f64, t: f64) -> f64 {
     a + (b - a) * t
 }
 
