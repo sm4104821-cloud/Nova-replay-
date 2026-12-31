@@ -2,25 +2,33 @@
 
 A replay and cinematic-camera mod project for Horizon (Minecraft Java Edition rewritten in Rust).
 
-## Project status
+## Current status
 
-Early research and design stage. The target is Horizon's native mod system, not Fabric or NeoForge.
+This repository now contains:
+- A client camera-pose hook experiment.
+- A bounded replay sample buffer (up to 6,000 camera samples).
+- Position and rotation interpolation for fractional-tick playback.
+- A versioned text recording format with validation.
+- Unit tests for the replay data core.
+- GitHub Actions CI to format, lint, test, build and check the native `.hmod` package against the pinned SDK.
+
+The recording buffer and file format are data-layer components. They are not yet connected to live gameplay or an in-game replay interface.
 
 ## Compatibility
 
-Horizon does not load Fabric/NeoForge Java `.jar` mods directly. Horizon mods use the `.hmod` package format and the Horizon mod API. Compatibility must be checked against the exact Horizon game and mod API version before a release is built.
+Horizon does not load Fabric/NeoForge Java `.jar` mods directly. Horizon code mods use Rust and the Horizon Mod SDK, packaged as `.hmod`. This project is pinned to the Horizon build and SDK recorded in `horizon-mod.toml`.
 
 ## Planned features
 
-- Record local gameplay events and player movement where the public mod API permits.
-- Replay recorded sessions.
-- Free-camera and cinematic camera paths, if supported by the available camera/render hooks.
-- Export or share recordings, subject to the API's storage and capability limits.
+- User-controlled free camera and movement speed.
+- Record camera/player samples from supported client hooks.
+- Save and load recordings through the versioned local format.
+- In-game playback controls: play, pause, seek, speed and reset.
+- Cinematic camera path editing and easing.
+- Optional video export, if the Horizon API provides a supported route.
 
-## Next steps
+## Build and validation
 
-1. Inspect the current Horizon mod API and official example mods.
-2. Confirm which recording, entity, camera, rendering, and storage hooks are available.
-3. Build a minimal compatible prototype before implementing the full replay system.
+The GitHub Actions workflow runs the pinned SDK check, Rust formatting, Clippy, unit tests, and native package build/check. A green workflow will be evidence of a successful CI build; it does not replace testing the mod inside the user's Horizon Launcher instance.
 
-No playable `.hmod` release is available yet.
+No playable release is claimed until the build succeeds and in-game behavior is tested.
