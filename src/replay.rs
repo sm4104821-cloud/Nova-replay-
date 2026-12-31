@@ -402,4 +402,23 @@ mod tests {
         assert_eq!(smoothstep(2.0), 1.0);
         assert!((smoothstep(0.5) - 0.5).abs() < 0.0001);
     }
+
+    #[test]
+    fn free_camera_moves_and_clamps_pitch() {
+        let mut camera = FreeCamera::new([0.0, 64.0, 0.0], 0.0, 0.0).unwrap();
+        assert!(camera.set_speed(2.0));
+        assert!(camera.move_local(1.0, 0.0, 0.0, 1.0));
+        assert!((camera.position[2] - 2.0).abs() < 0.001);
+        assert!(camera.look(90.0, 200.0));
+        assert_eq!(camera.yaw, 90.0);
+        assert_eq!(camera.pitch, 89.9);
+        assert!(!camera.move_local(0.0, 0.0, 0.0, f64::NAN));
+    }
+
+    #[test]
+    fn free_camera_rejects_invalid_pose_and_speed() {
+        assert!(FreeCamera::new([f64::NAN, 0.0, 0.0], 0.0, 0.0).is_none());
+        let mut camera = FreeCamera::new([0.0; 3], 0.0, 0.0).unwrap();
+        assert!(!camera.set_speed(100.0));
+    }
 }
