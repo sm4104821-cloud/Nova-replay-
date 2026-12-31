@@ -1,0 +1,148 @@
+//! Replay data primitives. These are independent of Horizon callbacks so they
+//! can be unit-tested before wiring recording and playback into the game.
+
+/// Maximum samples kept in one in-memory recording (about 5 minutes at 20 TPS).
+pub const MAX_SAMPLES: usize = 6_000;
+/// File format version for future local recording files.
+pub const FORMAT_VERSION: u32 = 1;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CameraSample {
+    pub tick: u64,
+    pub position: [f64; 3],
+    pub yaw: f32,
+    pub pitch: f32,
+}
+
+impl CameraSample {
+    pub fn is_valid(self) -> bool {
+        self.position.iter().all(|v| v.is_finite())
+            && self.yaw.is_finite()
+            && self.pitch.is_finite()
+    }
+}
+
+/// A bounded recording buffer. Oldest samples are discarded when full.
+#[derive(Default, Debug)]
+pub struct Recording {
+    samples: Vec<CameraSample>,
+}
+
+impl Recording {
+    pub fn new() -> Self {
+        Self { samples: Vec::with_capacity(MAX_SAMPLES) }
+    }
+
+    pub fn push(&mut self, sample: CameraSample) -> bool {
+        if !sample.is_valid() {
+            return false;
+        }
+        if self.samples.len() == MAX_SAMPLES {
+            self.samples.remove(0);
+        }
+        self.samples.push(sample);
+        true
+    }
+
+    pub fn clear(&mut self) {
+        self.samples.clear();
+    }
+
+    pub fn len(&self) -> usize {
+        self.samples.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.samples.is_empty()
+    }
+
+    pub fn samples(&self) -> &[CameraSample] {
+        &self.samples
+    }
+
+    /// Interpolates a camera pose at a fractional tick.
+    pub fn sample_at(&self, tick: f64) -> Option<CameraSample> {
+        if self.samples.is_empty() || !tick.is_finite() {
+            return None;
+        }
+        if tick <= self.samples[0].tick as f64 {
+            return Some(self.samples[0]);
+        }
+        let last = *self.samples.last()?;
+        if tick >= last.tick as f64 {
+            return Some(last);
+        }
+
+        let upper = self.samples.partition_point(|s| (s.tick as f64) < tick);
+        let a = self.samples[upper - 1];
+        let b = self.samples[upper];
+        let span = (b.tick - a.tick) as f64;
+        if span <= 0.0 {
+            return Some(b);
+        }
+        let t = ((tick - a.tick as f64) / span) as f32;
+        let mut yaw_delta = (b.yaw - a.yaw) % 360.0;
+        if yaw_delta > 180.0 { yaw_delta -= 360.0; }
+        if yaw_delta < -180.0 { yaw_delta += 360.0; }
+
+        Some(CameraSample {
+            tick: tick.floor().max(0.0) as u64,
+            position: [
+                lerp(a.position[0], b.position[0], t),
+                lerp(a.position[1], b.position[1], t),
+                lerp(a.position[2], b.position[2], t),
+            ],
+            yaw: a.yaw + yaw_delta * t,
+            pitch: lerp(a.pitch, b.pitch, t),
+        })
+    }
+}
+
+fn lerp(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pose(tick: u64, x: f64, yaw: f32) -> CameraSample {
+        CameraSample { tick, position: [x, 64.0, 0.0], yaw, pitch: 0.0 }
+    }
+
+    #[test]
+    fn interpolates_position_and_rotation() {
+        let mut r = Recording::new();
+        assert!(r.push(pose(0, 0.0, 170.0)));
+        assert!(r.push(pose(10, 10.0, -170.0)));
+        let mid = r.sample_at(5.0).unwrap();
+        assert!((mid.position[0] - 5.0).abs() < 0.001);
+        assert!((mid.yaw.abs() - 180.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn rejects_non_finite_samples() {
+        let mut r = Recording::new();
+        assert!(!r.push(pose(0, f64::NAN, 0.0)));
+        assert!(r.is_empty());
+    }
+
+    #[test]
+    fn clamps_playback_to_recording_ends() {
+        let mut r = Recording::new();
+        r.push(pose(4, 2.0, 30.0));
+        r.push(pose(8, 6.0, 50.0));
+        assert_eq!(r.sample_at(-1.0).unwrap(), r.samples()[0]);
+        assert_eq!(r.sample_at(99.0).unwrap(), r.samples()[1]);
+    }
+
+    #[test]
+    fn discards_oldest_sample_at_capacity() {
+        let mut r = Recording::new();
+        for tick in 0..=(MAX_SAMPLES as u64) {
+            assert!(r.push(pose(tick, tick as f64, 0.0)));
+        }
+        assert_eq!(r.len(), MAX_SAMPLES);
+        assert_eq!(r.samples()[0].tick, 1);
+    }
+}
