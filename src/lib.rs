@@ -3,7 +3,7 @@
 //! Camera samples are captured from Horizon's rendered camera-pose hook.
 //! The free-camera pose can be set/cleared by a future controls/UI layer.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
 
 pub mod replay;
@@ -15,6 +15,7 @@ use replay::{CameraSample, FreeCamera, Recording};
 struct NovaReplay;
 
 static CAMERA_FRAME: AtomicU32 = AtomicU32::new(0);
+static RECORDING_ACTIVE: AtomicBool = AtomicBool::new(false);
 static RECORDING: Mutex<Option<Recording>> = Mutex::new(None);
 static FREE_CAMERA: Mutex<Option<FreeCamera>> = Mutex::new(None);
 
@@ -22,13 +23,14 @@ static FREE_CAMERA: Mutex<Option<FreeCamera>> = Mutex::new(None);
 pub fn start_recording() -> bool {
     let Ok(mut recording) = RECORDING.lock() else { return false; };
     *recording = Some(Recording::new());
+    RECORDING_ACTIVE.store(true, Ordering::Relaxed);
     true
 }
 
 /// Stops capture but keeps its samples available for export.
 pub fn stop_recording() -> bool {
-    let Ok(mut recording) = RECORDING.lock() else { return false; };
-    recording.is_some()
+    RECORDING_ACTIVE.store(false, Ordering::Relaxed);
+    RECORDING.lock().is_ok_and(|recording| recording.is_some())
 }
 
 /// Returns the current recording as .nrep text, if one exists.
@@ -72,14 +74,16 @@ impl Hooks for NovaReplay {
     fn camera_pose(&self, _host: &dyn ClientHost, event: &mut CameraPoseEvent<'_>) {
         let frame = CAMERA_FRAME.fetch_add(1, Ordering::Relaxed) as u64;
 
-        if let Ok(mut recording) = RECORDING.lock() {
-            if let Some(recording) = recording.as_mut() {
+        if RECORDING_ACTIVE.load(Ordering::Relaxed) {
+            if let Ok(mut recording) = RECORDING.lock() {
+                if let Some(recording) = recording.as_mut() {
                 let _ = recording.push(CameraSample {
                     tick: frame,
                     position: event.position,
                     yaw: event.yaw,
                     pitch: event.pitch,
                 });
+                }
             }
         }
 
