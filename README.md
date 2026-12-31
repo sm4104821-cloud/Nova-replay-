@@ -8,6 +8,7 @@ This repository now contains:
 - A client camera-pose hook experiment.
 - A bounded replay sample buffer (up to 6,000 camera samples).
 - Position and rotation interpolation for fractional-tick playback.
+- Deterministic playback controls (play, pause, seek, speed and stop-at-end) plus smoothstep easing, with unit tests.
 - A versioned text recording format with real line breaks, finite-value checks, sample ordering checks and a bounded file size.
 - Unit tests for the replay data core.
 - GitHub Actions CI to format, lint, test, build and check the native `.hmod` package against the pinned SDK.
