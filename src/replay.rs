@@ -304,6 +304,26 @@ impl Playback {
         true
     }
 
+    /// Advances playback and samples the path with cinematic easing.
+    pub fn advance_cinematic(&mut self, elapsed_ticks: f64, recording: &Recording) -> Option<CameraSample> {
+        if recording.is_empty() {
+            self.pause();
+            return None;
+        }
+        if self.playing {
+            if !elapsed_ticks.is_finite() || elapsed_ticks < 0.0 {
+                return recording.sample_cinematic_at(self.cursor);
+            }
+            self.cursor += elapsed_ticks * self.speed;
+            let last = recording.samples()[recording.len() - 1].tick as f64;
+            if self.cursor >= last {
+                self.cursor = last;
+                self.pause();
+            }
+        }
+        recording.sample_cinematic_at(self.cursor)
+    }
+
     /// Advances by elapsed game ticks and stops at the final sample.
     pub fn advance(&mut self, elapsed_ticks: f64, recording: &Recording) -> Option<CameraSample> {
         if recording.is_empty() {
