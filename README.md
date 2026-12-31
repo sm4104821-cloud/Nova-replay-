@@ -6,6 +6,7 @@ A replay and cinematic-camera mod project for Horizon (Minecraft Java Edition re
 
 This repository now contains:
 - A client camera-pose hook experiment.
+- Standalone free-camera pose math (movement, look, speed limits and pitch clamp), ready for Horizon hook integration.
 - A bounded replay sample buffer (up to 6,000 camera samples).
 - Position and rotation interpolation for fractional-tick playback.
 - Deterministic playback controls (play, pause, seek, speed and stop-at-end) plus smoothstep easing, with unit tests.
